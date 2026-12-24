@@ -1,176 +1,169 @@
-# DiaBloom - AI Copilot for Type 1 Diabetes
+# DiaBloom – Explainable Glucose Forecasting for Type 1 Diabetes
 
-> Predicting hypoglycemia before it happens.
+**An end-to-end machine learning application for short-term glucose forecasting, hypoglycemia risk estimation, and explainable predictions.**
 
-DiaBloom is an explainable machine learning system for Type 1 Diabetes that forecasts future glucose levels, predicts impending hypoglycemia up to 30 minutes in advance, and provides human-readable explanations for its predictions.
+DiaBloom is a project exploring how machine learning can help people with Type 1 Diabetes better understand and anticipate changes in their glucose levels.
 
-The project combines time-series forecasting, explainable AI, real CGM data, and modern full-stack engineering into a single end-to-end application.
-
----
+It combines time-series forecasting, explainable AI, CGM data processing, meal intelligence, and full-stack development into a single application.
 
 ## Why DiaBloom?
 
-Continuous Glucose Monitors (CGMs) typically alert users after glucose levels have already become dangerous.
+Managing Type 1 Diabetes involves continuously interpreting glucose readings, insulin activity, meals, and other factors.
 
-For people living with Type 1 Diabetes, the more valuable question is:
+Rather than looking only at current glucose levels, DiaBloom focuses on a simple question:
 
-"Where will my glucose be in 30 minutes?"
+**Where might my glucose be in the next 30 minutes?**
 
-DiaBloom attempts to answer that question by learning patterns from historical glucose data and generating early warnings before a potential hypoglycemic event occurs.
+The system uses historical CGM readings and engineered features to forecast future glucose levels and identify patterns associated with potential hypoglycemia risk.
 
----
-
-## Core Capabilities
+## Features
 
 ### Glucose Forecasting
-
-- Predicts glucose levels 30 minutes into the future
-- Uses a two-layer LSTM neural network trained on real CGM data
-- Consumes the previous 2 hours of glucose history as input
-- Integrates Insulin-on-Board (IOB) as a direct model feature
-- Generates personalized risk alerts
+- Forecasts glucose levels 30 minutes into the future.
+- Uses a two-layer LSTM neural network built with PyTorch.
+- Processes the previous two hours of CGM readings.
+- Incorporates glucose trends, variability, time-of-day patterns, and Insulin-on-Board (IOB).
+- Generates glucose predictions and prototype risk alerts.
 
 ### Explainable AI
+DiaBloom uses SHAP to examine the features contributing to individual predictions.
 
-Predictions are accompanied by explanations rather than being presented as black-box outputs.
+The aim is to make model predictions easier to interpret rather than presenting users with unexplained glucose estimates.
 
-Examples:
-
-- Glucose has been falling steadily for the last 30 minutes
-- Recent glucose volatility is unusually high
-- Historical patterns indicate increased risk at this time of day
-- Active insulin from a recent bolus is increasing hypoglycemia risk
-
-SHAP values are used to identify the features that contributed most strongly to each prediction.
-
-### Clinical Evaluation
-
-Clarke Error Grid Analysis: 93.7% Zone A+B (clinically safe predictions), 
-Essentially zero Zone E (dangerous) predictions
-
-### Personal Data Integration
-
-- Supports Medtronic MiniMed 780G CareLink exports
-- Processes real Guardian 4 CGM readings
-- Stores readings and prediction history in PostgreSQL through Supabase
+The explanation layer examines factors such as:
+- Recent glucose rises and falls.
+- Short-term glucose variability.
+- Time-of-day patterns.
+- Estimated active insulin.
 
 ### Meal Intelligence
+Users can describe meals in natural language or provide meal images.
 
-Users can describe meals in natural language.
+For example:
 
-Example:
+> 2 rotis, dal, rice and a glass of milk
 
-> "2 rotis, dal, rice and a glass of milk"
-
-The system uses a large language model to estimate:
-
+The application uses AI-based processing to estimate:
 - Carbohydrates
 - Glycemic index
-- Protein
-- Fat
+- Protein and fat
 - Expected glucose impact
 
----
+Meal text processing and image recognition are powered by LLM and vision model integrations.
 
-## Architecture
+### Personal CGM Integration
+- Supports Medtronic MiniMed 780G CareLink exports.
+- Processes Guardian 4 CGM readings.
+- Supports personal glucose data import for inference and application demonstrations.
+- Stores readings and prediction history using Supabase and PostgreSQL.
+
+## How It Works
 
 ```text
-User CGM Data
-        ↓
-Feature Engineering
-(9 physiological + temporal features incl. IOB)
-        ↓
-LSTM Forecasting Model
-(30-min glucose prediction)
-        ↓
-SHAP Explainability Layer
-(feature attribution)
-        ↓
-Risk Assessment Engine
-(threshold + trend + IOB logic)
-        ↓
-Context Injection Layer
-(meal + activity signals)
-        ↓
+CGM Data
+    |
+    v
+Data Processing & Feature Engineering
+    |
+    v
+LSTM Glucose Forecasting
+    |
+    v
+SHAP Explainability
+    |
+    v
+Risk Assessment
+    |
+    v
+Context Integration
+(Meals and available signals)
+    |
+    v
 FastAPI Backend
-        ↓
+    |
+    v
 Next.js Dashboard
 ```
----
 
 ## Machine Learning Pipeline
 
 ### Datasets
 
-Primary: OhioT1DM Dataset (official access, Ohio State University)
+**OhioT1DM**
+- Real-world Type 1 Diabetes dataset.
+- Includes continuous glucose monitoring and insulin pump records.
+- Used for model training and evaluation.
 
-- 12 real-world T1D patients (2018 + 2020 releases)
-- Automated insulin pump logging — complete bolus records
-- ~11,000 CGM readings per patient (8 weeks continuous)
+**D1NAMO**
+- Real-world dataset containing glucose and other diabetes-related measurements.
+- Used for additional evaluation and cross-dataset experimentation.
 
-Secondary: D1NAMO Dataset (Zenodo)
-
-- 9 real-world T1D patients
-- Used for cross-dataset generalization analysis
-
-Personal: Medtronic MiniMed 780G CareLink Export
-
-- 8,291+ readings, May–June 2026
-- Used for qualitative inference and system demonstration
+**Personal CGM Data**
+- Medtronic MiniMed 780G CareLink export.
+- Used for qualitative inference and application demonstrations, separately from public-dataset model training.
 
 ### Feature Engineering
 
-The model learns from 9 engineered features:
+The forecasting pipeline uses nine engineered features:
 
 | Feature | Description |
-|---------|-------------|
-| glucose_norm | Glucose normalized to physiological bounds [40–400 mg/dL] |
-| delta_1 | Immediate rate of change (5 min) |
-| delta_3 | Short-term rate of change (15 min) |
-| delta_6 | Medium-term rate of change (30 min) |
-| rolling_mean_12 | 1-hour glucose baseline |
-| rolling_std_12 | Glucose volatility |
-| hour_sin / hour_cos | Cyclic time-of-day encoding (circadian patterns) |
-| iob_norm | Insulin-on-Board (triangular decay model, normalized) |
+|---|---|
+| `glucose_norm` | Normalised glucose values |
+| `delta_1` | Immediate glucose change |
+| `delta_3` | Short-term glucose change |
+| `delta_6` | Medium-term glucose change |
+| `rolling_mean_12` | One-hour rolling glucose average |
+| `rolling_std_12` | Glucose variability |
+| `hour_sin` / `hour_cos` | Cyclical time-of-day encoding |
+| `iob_norm` | Normalised Insulin-on-Board estimate |
 
-### Model
+### Model Architecture
 
-- Framework: PyTorch
-- Architecture: Two-layer LSTM
-- Hidden Size: 64
-- Dropout: 0.2
-- Forecast Horizon: 30 minutes
-- Input Window: 24 readings (2 hours)
-- Parameters: 54,593
+| Parameter | Value |
+|---|---|
+| Framework | PyTorch |
+| Architecture | Two-layer LSTM |
+| Hidden size | 64 |
+| Dropout | 0.2 |
+| Forecast horizon | 30 minutes |
+| Input window | 24 readings (2 hours) |
+| Parameters | 54,593 |
 
----
+## Model Evaluation
 
-## Results
+The current model has been evaluated on the OhioT1DM dataset.
 
-| Metric | Value |
-|--------|-------|
-| Forecast Horizon | 30 minutes |
+| Metric | Result |
+|---|---:|
+| Forecast horizon | 30 minutes |
 | Validation MAE | 20.57 mg/dL |
 | RMSE | 29.67 mg/dL |
-| Hypoglycemia Direction Accuracy | 97.1% |
-| Zone A+B (Clarke Error Grid) | 93.7% |
-| Zone E (Dangerous Errors) | 0.03% |
-| Patients Trained On | 12 (OhioT1DM, official) |
-| Personal CGM Records | 8,291+ (Medtronic 780G, May–June 2026) |
+| Hypoglycemia direction accuracy | 97.1% |
+| Clarke Error Grid Zones A+B | 93.7% |
+| Clarke Error Grid Zone E | 0.03% |
 
----
+These results reflect the current experimental evaluation and are not evidence of clinical validation.
 
-## Tech Stack
+## Additional Development
 
-| Category | Technologies |
-|----------|--------------|
-| **Machine Learning** | PyTorch · NumPy · Pandas · SHAP |
-| **Backend** | FastAPI · Pydantic |
-| **Frontend** | Next.js · Tailwind CSS · Recharts |
-| **Infrastructure** | Supabase · PostgreSQL |
-| **AI Services** | Groq API · Llama 3.1 8B Instant (meal text parsing) · Llama 4 Scout 17B (meal photo recognition) |
+Beyond the forecasting pipeline, DiaBloom includes work on:
+- Insulin-on-Board representation and its integration into glucose forecasting.
+- Cross-dataset evaluation and feature behaviour.
+- Patient-level prediction explanations using SHAP.
+- Patient-level pattern analysis.
+- Uncertainty estimation approaches for model predictions.
 
----
+These components are part of ongoing experimentation.
+
+## Application Architecture
+
+| Layer | Technologies |
+|---|---|
+| Machine Learning | PyTorch, NumPy, Pandas, SHAP |
+| Backend | FastAPI, Pydantic |
+| Frontend | Next.js, Tailwind CSS, Recharts |
+| Database | Supabase, PostgreSQL |
+| AI Services | Groq API, Llama 3.1 8B Instant, Llama 4 Scout 17B |
 
 ## Project Structure
 
@@ -188,35 +181,41 @@ diabloom/
 │   ├── iob_integration.ipynb
 │   └── ohio_training.ipynb
 ├── results/
+├── frontend/
 └── main.py
 ```
----
 
-## Run Locally
+## Running Locally
 
 ### Backend
 
+```bash
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload
+```
 
-### Frontend 
+### Frontend
 
+```bash
 cd frontend
 npm install
 npm run dev
+```
 
 ### Environment Variables
 
-GROQ_API_KEY=...
-SUPABASE_URL=...
-SUPABASE_KEY=...
+Create a `.env` file with the required credentials:
 
----
+```env
+GROQ_API_KEY=your_groq_api_key
+SUPABASE_URL=your_supabase_url
+SUPABASE_KEY=your_supabase_key
+```
 
 ## Disclaimer
 
-DiaBloom is a research and educational project and is not intended for medical decision-making or clinical use.
+DiaBloom is an independent software development and machine learning project intended for educational and experimental purposes.
 
-Always follow guidance from qualified healthcare professionals and approved diabetes management devices.
+It is not a medical device and has not been clinically validated. Its predictions and risk alerts should not be used to make treatment decisions. Always follow guidance from qualified healthcare professionals and approved diabetes management devices.
